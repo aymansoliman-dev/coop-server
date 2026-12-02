@@ -23,14 +23,15 @@ const app = express();
 
 app.set("trust proxy", 1); // needed behind Render/Heroku/nginx so secure cookies work
 
-app.use(express.json());
-app.use(cookieParser());
+const CLIENT_URL = process.env.CLIENT_URL?.trim().replace(/\/$/, "");
 app.use(
   cors({
-    origin: process.env.CLIENT_URL, // must be a specific origin, not '*'
-    credentials: true, // lets the browser send/receive cookies
+    origin: CLIENT_URL,
+    credentials: true,
   }),
 );
+app.use(express.json());
+app.use(cookieParser());
 
 app.get("/", (request: Request, response: Response) => {
   response.status(200).json({ connection: `listening in PORT:${PORT}` });
