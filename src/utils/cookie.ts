@@ -7,7 +7,7 @@ import "../config/env.ts";
 const cookieOptions: CookieOptions = {
   httpOnly: true, // JS can't read it
   secure: process.env.NODE_ENV === "production",
-  sameSite: "lax", // use 'none' only if frontend/backend are on different sites
+  sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
   maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
 };
 
