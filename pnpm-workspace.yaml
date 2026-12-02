@@ -1,0 +1,5 @@
+allowBuilds:
+  '@apollo/protobufjs': false
+  '@prisma/engines': false
+  '@swc/core': false
+  bcrypt: false
