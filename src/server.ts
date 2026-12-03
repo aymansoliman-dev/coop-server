@@ -78,11 +78,11 @@ app.use(
         .json({ error: "Email or username already taken" });
     }
 
-    response.status(500).json({
-      error: error.message,
-      code: error.code,
-    });
-    // response.status(500).json({ error: 'Something went wrong' })
+    // response.status(500).json({
+    //   error: error.message,
+    //   code: error.code,
+    // });
+    response.status(500).json({ error: "Something went wrong" });
   },
 );
 
