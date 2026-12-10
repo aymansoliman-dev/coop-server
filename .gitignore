@@ -34,3 +34,5 @@ yarn-error.log*
 Thumbs.db
 
 api.yaml
+*.md
+!README.md
