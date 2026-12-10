@@ -1,17 +1,24 @@
 {
   "name": "coop-server",
   "version": "1.0.0",
-  "description": "",
+  "description": "The backend API for Coop, a collaborative project management application.",
   "main": "src/server.ts",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
     "lint": "oxlint",
     "lint:fix": "oxlint --fix",
     "start": "node src/server.ts"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
+  "keywords": [
+    "coop",
+    "backend",
+    "api",
+    "express",
+    "typescript",
+    "postgresql",
+    "project-management"
+  ],
+  "author": "Ayman Soliman",
+  "private": true,
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
