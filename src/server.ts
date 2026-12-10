@@ -51,7 +51,7 @@ app.use("/usernames", usernamesRouter);
 // Error-Handling Middleware
 // postgresql error codes
 app.use(
-  (error: any, request: Request, response: Response, next: NextFunction) => {
+  (error: any, _request: Request, response: Response, _next: NextFunction) => {
     if (error.code === "22P02") {
       return response.status(400).json({ error: "Invalid ID format" });
     }
