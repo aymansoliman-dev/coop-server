@@ -1,8 +1,10 @@
-import { Router } from 'express'
-import { deleteTask } from '../handlers/tasks/delete.ts'
+import { Router } from "express";
+import { deleteTask } from "../handlers/tasks/delete.ts";
+import { updateTask } from "../handlers/tasks/update.ts";
 
-const tasksRouter = Router()
+const tasksRouter = Router();
 
-tasksRouter.delete('/:taskId', deleteTask)
+tasksRouter.patch("/:taskId", updateTask);
+tasksRouter.delete("/:taskId", deleteTask);
 
-export default tasksRouter
+export default tasksRouter;
