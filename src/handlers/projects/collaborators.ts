@@ -22,7 +22,7 @@ export async function getProjectCollaborators(
     const access = await getProjectAccess(projectId, authenticatedUserId);
     if (!access)
       return response.status(404).json({ message: "Project not found" });
-    if (access.project.private && !access.isOwner && !access.isCollaborator) {
+    if (!access.isOwner && !access.isCollaborator) {
       return response.status(403).json({ message: "Forbidden" });
     }
 
@@ -31,9 +31,9 @@ export async function getProjectCollaborators(
             SELECT u.id, u.name, u.role as user_role, u.username, u.avatar, u.country, u.score, pc.role as project_role
             FROM projects_collaborators pc
             JOIN users u ON u.id = pc.user_id
-            WHERE pc.project_id = $1 AND ($2 OR u.private = false);
+            WHERE pc.project_id = $1;
         `,
-      [projectId, access.isOwner || access.isCollaborator],
+      [projectId],
     );
 
     return response.status(200).json(result.rows);

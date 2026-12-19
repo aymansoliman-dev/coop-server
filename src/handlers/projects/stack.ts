@@ -16,7 +16,7 @@ export async function getProjectStack(request: Request, response: Response, next
         const projectId = projectIdParam
         const access = await getProjectAccess(projectId, authenticatedUserId)
         if (!access) return response.status(404).json({ message: 'Project not found' })
-        if (!access.project.public && !access.isOwner && !access.isCollaborator) {
+        if (!access.isOwner && !access.isCollaborator) {
             return response.status(403).json({ message: 'Forbidden' })
         }
 
