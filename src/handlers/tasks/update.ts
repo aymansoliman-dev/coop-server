@@ -111,29 +111,14 @@ export async function updateTask(
           .json({ message: "Assignee must be a project member" });
     }
 
-    // Turn stack names into stack ids before touching anything
-    let stackIds: string[] = [];
-    let stackNames: string[] = [];
-    if (hasStack) {
-      stackNames = [...new Set<string>(body.stack)];
-
-      if (stackNames.length > 0) {
-        const found = await pool.query(
-          "SELECT id, name FROM stacks WHERE name = ANY($1::text[])",
-          [stackNames],
-        );
-
-        if (found.rows.length !== stackNames.length) {
-          const known = new Set(found.rows.map((row) => row.name));
-          const unknown = stackNames.filter((name) => !known.has(name));
-          return response
-            .status(400)
-            .json({ message: `Unknown stack: ${unknown.join(", ")}` });
-        }
-
-        stackIds = found.rows.map((row) => row.id);
-      }
-    }
+    // Same cleaning as postTask: trim, drop empties, dedupe
+    const stackNames: string[] = hasStack
+      ? [
+          ...new Set<string>(
+            body.stack.map((s: string) => s.trim()).filter(Boolean),
+          ),
+        ]
+      : [];
 
     const client = await pool.connect();
     try {
@@ -169,11 +154,18 @@ export async function updateTask(
           taskId,
         ]);
 
-        if (stackIds.length > 0) {
+        if (stackNames.length > 0) {
+          // Create any missing stacks, then link all of them to the task
           await client.query(
-            `INSERT INTO tasks_stacks (task_id, stack_id)
-             SELECT $1, UNNEST($2::uuid[])`,
-            [taskId, stackIds],
+            `WITH s AS (
+               INSERT INTO stacks (name)
+               SELECT unnest($2::text[])
+               ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+               RETURNING id
+             )
+             INSERT INTO tasks_stacks (task_id, stack_id)
+             SELECT $1, id FROM s`,
+            [taskId, stackNames],
           );
         }
       }
