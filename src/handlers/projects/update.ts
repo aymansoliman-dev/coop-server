@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import pool from '../../db/pool.ts'
 import { getAuthenticatedUserId } from '../authentication.ts'
+import { getProjectAccess } from './authorization.ts'
 
 const allowedFields = {
     name: 'name',
@@ -26,10 +27,22 @@ export async function updateProject(
 
         const projectId = request.params.id
 
+        if (Array.isArray(projectId)) {
+            return response.status(400).json({ message: 'Invalid project ID' })
+        }
+
         if (!projectId) {
             return response
                 .status(400)
                 .json({ message: 'Bad request! Missing project ID' })
+        }
+
+        const access = await getProjectAccess(projectId, authenticatedUserId)
+        if (!access) {
+            return response.status(404).json({ message: 'Project not found' })
+        }
+        if (!access.isOwner) {
+            return response.status(403).json({ message: 'Forbidden' })
         }
 
         const requestBody = request.body as Record<string, unknown>

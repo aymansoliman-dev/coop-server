@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express'
 import pool from '../../db/pool.ts'
 import { getAuthenticatedUserId } from '../authentication.ts'
+import { getProjectAccess } from './authorization.ts'
 
 export async function postTask(request: Request, response: Response, next: NextFunction) {
   try {
@@ -11,6 +12,17 @@ export async function postTask(request: Request, response: Response, next: NextF
     }
 
     const projectId = request.params.id
+    if (Array.isArray(projectId)) {
+      return response.status(400).json({ message: 'Invalid project ID' })
+    }
+
+    const projectAccess = await getProjectAccess(projectId, authenticatedUserId)
+    if (!projectAccess) {
+      return response.status(404).json({ message: 'Project not found' })
+    }
+    if (!projectAccess.isOwner && !projectAccess.isCollaborator) {
+      return response.status(403).json({ message: 'Forbidden' })
+    }
 
     const { title, description, priority, stack, assignee, due_date } = request.body
 
@@ -44,6 +56,17 @@ export async function postTask(request: Request, response: Response, next: NextF
         return response.status(400).json({
           error: 'Invalid due_date. Expected YYYY-MM-DD',
         })
+      }
+    }
+
+    if (assignee != null) {
+      if (typeof assignee !== 'string') {
+        return response.status(400).json({ message: 'Assignee must be a project member' })
+      }
+
+      const assigneeAccess = await getProjectAccess(projectId, assignee)
+      if (!assigneeAccess || (!assigneeAccess.isOwner && !assigneeAccess.isCollaborator)) {
+        return response.status(400).json({ message: 'Assignee must be a project member' })
       }
     }
 
