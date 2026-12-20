@@ -62,8 +62,8 @@ app.use("/projects", authenticateToken, projectsRouter);
 app.use("/tasks", authenticateToken, tasksRouter);
 app.use("/stacks", authenticateToken, stacksRouter);
 app.use("/notifications", authenticateToken, notificationsRouter);
-app.use("/roles", rolesRouter);
-app.use("/usernames", usernamesRouter);
+app.use("/roles", authenticateToken, rolesRouter);
+app.use("/usernames", authenticateToken, usernamesRouter);
 
 interface HttpError extends Error {
   code?: string;
