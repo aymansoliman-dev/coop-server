@@ -18,12 +18,12 @@ export function authenticateToken(
   if (!jwtSecret) {
     return res
       .status(500)
-      .json({ message: "Server authentication is misconfigured" });
+      .json({ error: "Server authentication is misconfigured" });
   }
 
   const token = req.cookies?.token;
   if (typeof token !== "string" || token.length === 0) {
-    return res.status(401).json({ message: "Not authenticated" });
+    return res.status(401).json({ error: "Not authenticated" });
   }
 
   try {
@@ -35,13 +35,13 @@ export function authenticateToken(
       typeof payload.userId !== "string" ||
       payload.userId.length === 0
     ) {
-      return res.status(401).json({ message: "Invalid token" });
+      return res.status(401).json({ error: "Invalid token" });
     }
 
     req.user = { id: payload.userId };
     return next();
   } catch {
-    return res.status(401).json({ message: "Invalid or expired token" });
+    return res.status(401).json({ error: "Invalid or expired token" });
   }
 }
 

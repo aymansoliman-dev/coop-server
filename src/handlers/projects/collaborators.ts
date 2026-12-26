@@ -11,19 +11,19 @@ export async function getProjectCollaborators(
   try {
     const authenticatedUserId = getAuthenticatedUserId(request);
     if (!authenticatedUserId)
-      return response.status(403).json({ message: "Forbidden" });
+      return response.status(403).json({ error: "Forbidden" });
 
     const projectIdParam = request.params.id;
     if (Array.isArray(projectIdParam)) {
-      return response.status(400).json({ message: "Invalid project ID" });
+      return response.status(400).json({ error: "Invalid project ID" });
     }
 
     const projectId = projectIdParam;
     const access = await getProjectAccess(projectId, authenticatedUserId);
     if (!access)
-      return response.status(404).json({ message: "Project not found" });
+      return response.status(404).json({ error: "Project not found" });
     if (!access.isOwner && !access.isCollaborator) {
-      return response.status(403).json({ message: "Forbidden" });
+      return response.status(403).json({ error: "Forbidden" });
     }
 
     const result = await pool.query(
@@ -31,7 +31,7 @@ export async function getProjectCollaborators(
             SELECT u.id, u.name, u.role as user_role, u.username, u.avatar, u.country, u.score, pc.role as project_role
             FROM projects_collaborators pc
             JOIN users u ON u.id = pc.user_id
-            WHERE pc.project_id = $1;
+            WHERE pc.project_id = $1 AND pc.role <> 'owner';
         `,
       [projectId],
     );

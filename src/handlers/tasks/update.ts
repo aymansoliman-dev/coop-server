@@ -42,18 +42,17 @@ export async function updateTask(
 ) {
   try {
     const userId = getAuthenticatedUserId(request);
-    if (!userId) return response.status(401).json({ message: "Unauthorized" });
+    if (!userId) return response.status(401).json({ error: "Unauthorized" });
 
     const { taskId } = request.params;
-    if (!taskId)
-      return response.status(400).json({ message: "Missing task ID" });
+    if (!taskId) return response.status(400).json({ error: "Missing task ID" });
 
     const body = request.body ?? {};
     const fields = allowedFields.filter((field) => body[field] !== undefined);
     const hasStack = body.stack !== undefined;
 
     if (fields.length === 0 && !hasStack)
-      return response.status(400).json({ message: "No fields to update" });
+      return response.status(400).json({ error: "No fields to update" });
 
     for (const [field, values] of Object.entries(enumFields)) {
       const value = body[field];
@@ -76,30 +75,38 @@ export async function updateTask(
     ) {
       return response
         .status(400)
-        .json({ message: "stack must be an array of strings" });
+        .json({ error: "stack must be an array of strings" });
     }
 
     const task = await pool.query(
-      "SELECT project_id FROM tasks WHERE id = $1",
+      "SELECT project_id, assignee FROM tasks WHERE id = $1",
       [taskId],
     );
     if (task.rows.length === 0)
-      return response.status(404).json({ message: "Task not found" });
+      return response.status(404).json({ error: "Task not found" });
 
     const projectId = task.rows[0].project_id;
     const access = await getProjectAccess(projectId, userId);
 
     if (!access)
-      return response.status(404).json({ message: "Project not found" });
-    if (!access.isOwner && !access.isCollaborator)
-      return response.status(403).json({ message: "Forbidden" });
+      return response.status(404).json({ error: "Project not found" });
+    if (
+      !access.isOwner &&
+      (!access.isCollaborator || task.rows[0].assignee !== userId)
+    )
+      return response.status(403).json({ error: "Forbidden" });
+    if (
+      !access.isOwner &&
+      (fields.some((field) => field !== "status") || hasStack)
+    )
+      return response.status(403).json({ error: "Forbidden" });
 
     // null means unassign
     if (body.assignee != null) {
       if (typeof body.assignee !== "string")
         return response
           .status(400)
-          .json({ message: "Assignee must be a project member" });
+          .json({ error: "Assignee must be a project member" });
 
       const assigneeAccess = await getProjectAccess(projectId, body.assignee);
       if (
@@ -108,32 +115,17 @@ export async function updateTask(
       )
         return response
           .status(400)
-          .json({ message: "Assignee must be a project member" });
+          .json({ error: "Assignee must be a project member" });
     }
 
-    // Turn stack names into stack ids before touching anything
-    let stackIds: string[] = [];
-    let stackNames: string[] = [];
-    if (hasStack) {
-      stackNames = [...new Set<string>(body.stack)];
-
-      if (stackNames.length > 0) {
-        const found = await pool.query(
-          "SELECT id, name FROM stacks WHERE name = ANY($1::text[])",
-          [stackNames],
-        );
-
-        if (found.rows.length !== stackNames.length) {
-          const known = new Set(found.rows.map((row) => row.name));
-          const unknown = stackNames.filter((name) => !known.has(name));
-          return response
-            .status(400)
-            .json({ message: `Unknown stack: ${unknown.join(", ")}` });
-        }
-
-        stackIds = found.rows.map((row) => row.id);
-      }
-    }
+    // Same cleaning as postTask: trim, drop empties, dedupe
+    const stackNames: string[] = hasStack
+      ? [
+          ...new Set<string>(
+            body.stack.map((s: string) => s.trim()).filter(Boolean),
+          ),
+        ]
+      : [];
 
     const client = await pool.connect();
     try {
@@ -148,20 +140,21 @@ export async function updateTask(
         const values = fields.map((field) => body[field]);
 
         const result = await client.query(
-          `UPDATE tasks SET ${setClause} WHERE id = $${fields.length + 1} RETURNING *`,
+          `UPDATE tasks SET ${setClause} WHERE id = $${fields.length + 1} RETURNING id`,
           [...values, taskId],
         );
         updated = result.rows[0];
       } else {
-        const result = await client.query("SELECT * FROM tasks WHERE id = $1", [
-          taskId,
-        ]);
+        const result = await client.query(
+          "SELECT id FROM tasks WHERE id = $1",
+          [taskId],
+        );
         updated = result.rows[0];
       }
 
       if (!updated) {
         await client.query("ROLLBACK");
-        return response.status(404).json({ message: "Task not found" });
+        return response.status(404).json({ error: "Task not found" });
       }
 
       if (hasStack) {
@@ -169,30 +162,24 @@ export async function updateTask(
           taskId,
         ]);
 
-        if (stackIds.length > 0) {
+        if (stackNames.length > 0) {
+          // Create any missing stacks, then link all of them to the task
           await client.query(
-            `INSERT INTO tasks_stacks (task_id, stack_id)
-             SELECT $1, UNNEST($2::uuid[])`,
-            [taskId, stackIds],
+            `WITH s AS (
+               INSERT INTO stacks (name)
+               SELECT unnest($2::text[])
+               ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name
+               RETURNING id
+             )
+             INSERT INTO tasks_stacks (task_id, stack_id)
+             SELECT $1, id FROM s`,
+            [taskId, stackNames],
           );
         }
       }
 
       await client.query("COMMIT");
-
-      const stackResult = await pool.query(
-        `SELECT s.name
-         FROM tasks_stacks ts
-         JOIN stacks s ON s.id = ts.stack_id
-         WHERE ts.task_id = $1
-         ORDER BY s.name`,
-        [taskId],
-      );
-
-      return response.status(200).json({
-        ...updated,
-        stack: stackResult.rows.map((row) => row.name),
-      });
+      return response.status(204).end();
     } catch (error) {
       await client.query("ROLLBACK");
       throw error;
@@ -202,7 +189,7 @@ export async function updateTask(
   } catch (error) {
     const code = (error as { code?: string }).code;
     if (code && badInputCodes.includes(code))
-      return response.status(400).json({ message: "Invalid field value" });
+      return response.status(400).json({ error: "Invalid field value" });
 
     next(error);
   }
