@@ -16,6 +16,8 @@ const { updateProject } = await import("../src/handlers/projects/update.ts");
 const { deleteProject } = await import("../src/handlers/projects/delete.ts");
 const { getProjectCollaborators } =
   await import("../src/handlers/projects/collaborators.ts");
+const { kickCollaborator } =
+  await import("../src/handlers/collaborators/kick-collaborator.ts");
 const { getProjectTasks } = await import("../src/handlers/projects/tasks.ts");
 const { getProjectAssets } = await import("../src/handlers/projects/assets.ts");
 const { getProjectStack, addStackToProject } =
@@ -368,6 +370,77 @@ test("project updates return the updated project for cache updates", async () =>
 
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.body.project, updatedProject);
+});
+
+test("only a project owner can remove a collaborator", async () => {
+  const queries = [];
+  mock.method(pool, "query", async (query, values = []) => {
+    queries.push({ query, values });
+    if (query.includes("SELECT owner_id")) {
+      return { rows: [{ owner_id: userId }], rowCount: 1 };
+    }
+    return { rows: [{ user_id: otherUserId }], rowCount: 1 };
+  });
+  const response = makeResponse();
+
+  await kickCollaborator(
+    {
+      params: { id: projectId, collaboratorId: otherUserId },
+      user: { id: userId },
+    },
+    response,
+    assert.fail,
+  );
+
+  assert.equal(response.statusCode, 204);
+  assert.deepEqual(queries[1].values, [projectId, otherUserId, userId]);
+  assert.match(queries[1].query, /p\.owner_id = \$3/);
+  assert.match(queries[1].query, /pc\.role = 'collaborator'/);
+});
+
+test("non-owners cannot remove collaborators", async () => {
+  const queries = [];
+  mock.method(pool, "query", async (query, values = []) => {
+    queries.push({ query, values });
+    return { rows: [{ owner_id: otherUserId }], rowCount: 1 };
+  });
+  const response = makeResponse();
+
+  await kickCollaborator(
+    {
+      params: { id: projectId, collaboratorId: otherUserId },
+      user: { id: userId },
+    },
+    response,
+    assert.fail,
+  );
+
+  assert.equal(response.statusCode, 403);
+  assert.equal(queries.length, 1);
+});
+
+test("project owners cannot remove themselves", async () => {
+  const queries = [];
+  mock.method(pool, "query", async (query, values = []) => {
+    queries.push({ query, values });
+    return { rows: [{ owner_id: userId }], rowCount: 1 };
+  });
+  const response = makeResponse();
+
+  await kickCollaborator(
+    {
+      params: { id: projectId, collaboratorId: userId },
+      user: { id: userId },
+    },
+    response,
+    assert.fail,
+  );
+
+  assert.equal(response.statusCode, 403);
+  assert.deepEqual(response.body, {
+    error: "Project owners cannot remove themselves",
+  });
+  assert.equal(queries.length, 1);
 });
 
 test("task creation rejects users who are not project owners or members", async () => {
@@ -755,9 +828,15 @@ test("non-members cannot list project collaborators", async () => {
   assert.equal(response.statusCode, 403);
 });
 
-test("project collaborator lists exclude the owner", async () => {
+test("project collaborator lists return the owner first", async () => {
   let collaboratorsQuery = "";
   const collaborators = [
+    {
+      id: userId,
+      name: "Project owner",
+      user_role: "Owner",
+      project_role: "owner",
+    },
     {
       id: otherUserId,
       name: "Project collaborator",
@@ -784,7 +863,10 @@ test("project collaborator lists exclude the owner", async () => {
 
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.body, collaborators);
-  assert.match(collaboratorsQuery, /pc\.role <> 'owner'/);
+  assert.match(
+    collaboratorsQuery,
+    /ORDER BY CASE WHEN pc\.role = 'owner' THEN 0 ELSE 1 END/,
+  );
 });
 
 test("non-members cannot update tasks in a project", async () => {
