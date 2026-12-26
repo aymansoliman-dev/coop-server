@@ -143,7 +143,7 @@ The backend is designed to run as a Node.js service. When deploying:
 1. Connect this repository to your hosting provider.
 2. Set the required environment variables in the provider's dashboard.
 3. Provision a PostgreSQL database and set `DATABASE_URL`.
-4. Apply `db/schema.sql` to the production database if it has not already been initialized.
+4. Apply `db/schema.sql` if the production database has not already been initialized, or run the migration above on an existing database.
 5. Set `CLIENT_URL` to the deployed Coop frontend origin.
 6. Set `BLOB_READ_WRITE_TOKEN` if production image uploads are enabled.
 7. Ensure the hosting provider exposes the configured `PORT`.

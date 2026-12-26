@@ -23,7 +23,7 @@ export async function getProfile(
 
     const userResult = await pool.query(
       `SELECT id, name, username, role, country, avatar, bio, score, private,
-              profile_theme, created_at,
+              created_at,
               CASE WHEN id = $2 THEN email END AS email
        FROM users
        WHERE id = $1`,
@@ -39,6 +39,8 @@ export async function getProfile(
         name: user.name,
         username: user.username,
         avatar: user.avatar,
+        country: user.country,
+        role: user.role,
         private: true,
       });
     }
@@ -65,7 +67,7 @@ export async function getProfile(
           [targetId],
         ),
         pool.query(
-          `SELECT p.id, p.name, p.logo, p.theme, p.private, p.statement,
+          `SELECT p.id, p.name, p.logo, p.private, p.statement,
                   p.created_at,
                   COALESCE(pc.role, 'owner') AS role,
                   (SELECT COUNT(*)::int FROM project_stars ps WHERE ps.project_id = p.id) AS stars

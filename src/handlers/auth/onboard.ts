@@ -34,15 +34,14 @@ export async function onboard(
   next: NextFunction,
 ) {
   const userId = getAuthenticatedUserId(request);
-  if (!userId)
-    return response.status(401).json({ message: "Not authenticated" });
+  if (!userId) return response.status(401).json({ error: "Not authenticated" });
 
   const client = await pool.connect();
   let transactionStarted = false;
   try {
     const data = parseOnboardingData(request.body?.data);
     const hasAvatar = Boolean(request.file);
-    const image = hasAvatar
+    const avatarUrl = hasAvatar
       ? await processImage(request.file!, "avatar")
       : undefined;
 
@@ -59,10 +58,7 @@ export async function onboard(
     if (data.role !== undefined) addUpdate("role", data.role);
     if (data.country !== undefined) addUpdate("country", data.country);
     if (data.bio !== undefined) addUpdate("bio", data.bio);
-    if (image) {
-      addUpdate("avatar", image.url);
-      addUpdate("profile_theme", image.theme);
-    }
+    if (avatarUrl) addUpdate("avatar", avatarUrl);
 
     values.push(userId);
     await client.query(
@@ -74,7 +70,7 @@ export async function onboard(
     const user = await selectAuthUser(client, userId);
     if (!user) {
       await client.query("ROLLBACK");
-      return response.status(401).json({ message: "User not found" });
+      return response.status(401).json({ error: "User not found" });
     }
 
     await client.query("COMMIT");

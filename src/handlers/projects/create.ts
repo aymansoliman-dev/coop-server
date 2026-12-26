@@ -1,10 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import pool from "../../db/pool.ts";
 import { getAuthenticatedUserId } from "../authentication.ts";
-import {
-  processImage,
-  randomThemeColor,
-} from "../../services/image.service.ts";
+import { processImage } from "../../services/image.service.ts";
 
 export async function createProject(
   request: Request,
@@ -24,20 +21,19 @@ export async function createProject(
       return response.status(400).json({ error: "Invalid request body" });
     }
 
-    const { url: logoUrl, theme } = request.file
+    const logoUrl = request.file
       ? await processImage(request.file, "logo")
-      : { url: null, theme: randomThemeColor() };
+      : null;
 
     const { statement } = request.body;
 
     const result = await pool.query(
-      "INSERT INTO projects (name, statement, private, logo, theme, owner_id) VALUES ($1, $2, $3, $4, $5, $6) RETURNING *",
+      "INSERT INTO projects (name, statement, private, logo, owner_id) VALUES ($1, $2, $3, $4, $5) RETURNING *",
       [
         name,
         statement,
         privacy.toLowerCase() === "private",
         logoUrl,
-        theme,
         authenticatedUserId,
       ],
     );

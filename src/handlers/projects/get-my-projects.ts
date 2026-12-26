@@ -9,10 +9,10 @@ export async function getMyProjects(
 ) {
   try {
     const userId = getAuthenticatedUserId(request);
-    if (!userId) return response.status(403).json({ message: "Forbidden" });
+    if (!userId) return response.status(403).json({ error: "Forbidden" });
 
     const result = await pool.query(
-      `SELECT p.id, p.name, p.logo, p.theme, p.private, p.statement,
+      `SELECT p.id, p.name, p.logo, p.private, p.statement,
               p.created_at,
               CASE WHEN p.owner_id = $1 THEN 'owner' ELSE pc.role::text END AS role
        FROM projects p

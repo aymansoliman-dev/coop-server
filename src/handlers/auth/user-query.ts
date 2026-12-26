@@ -19,7 +19,6 @@ export async function selectAuthUser(
        u.bio,
        u.score,
        u.private,
-       u.profile_theme,
        u.created_at,
        COALESCE(
          json_agg(json_build_object('id', s.id, 'name', s.name)

@@ -1,6 +1,4 @@
 import { del, put } from "@vercel/blob";
-import sharp from "sharp";
-import { Vibrant } from "node-vibrant/node";
 import createDOMPurify from "dompurify";
 import { JSDOM } from "jsdom";
 import "../config/env.ts";
@@ -34,7 +32,7 @@ const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
 export const ALLOWED_IMAGE_MIME_TYPES = Object.keys(EXTENSION_BY_MIME_TYPE);
 
 /* -------------------------------------------------------------------------- */
-/* Sanitizing and color                                                       */
+/* Sanitizing                                                                 */
 /* -------------------------------------------------------------------------- */
 
 export function sanitizeSvg(buffer: Buffer): Buffer {
@@ -44,51 +42,6 @@ export function sanitizeSvg(buffer: Buffer): Buffer {
     FORBID_ATTR: ["onload", "onerror", "onclick"],
   });
   return Buffer.from(clean, "utf-8");
-}
-
-export function toHexAlpha(
-  r: number,
-  g: number,
-  b: number,
-  alpha = "FF",
-): string {
-  const hex = (n: number) => n.toString(16).padStart(2, "0").toUpperCase();
-  return `#${hex(r)}${hex(g)}${hex(b)}${alpha}`;
-}
-
-export function randomThemeColor(): string {
-  const r = Math.floor(Math.random() * 256);
-  const g = Math.floor(Math.random() * 256);
-  const b = Math.floor(Math.random() * 256);
-  return toHexAlpha(r, g, b);
-}
-
-export async function extractDominantColor(
-  buffer: Buffer,
-  mimetype: string,
-): Promise<string> {
-  try {
-    const rasterBuffer =
-      mimetype === "image/svg+xml"
-        ? await sharp(buffer)
-            .resize(256, 256, { fit: "inside" })
-            .png()
-            .toBuffer()
-        : buffer;
-
-    const palette = await Vibrant.from(rasterBuffer).getPalette();
-    const swatch =
-      palette.Vibrant ??
-      palette.Muted ??
-      palette.DarkVibrant ??
-      palette.LightVibrant;
-    if (!swatch) return randomThemeColor();
-
-    const [r, g, b] = swatch.rgb;
-    return toHexAlpha(Math.round(r), Math.round(g), Math.round(b));
-  } catch {
-    return randomThemeColor();
-  }
 }
 
 /* -------------------------------------------------------------------------- */
@@ -125,16 +78,12 @@ export async function deleteImage(url: string | null): Promise<void> {
 /* Entry point                                                                */
 /* -------------------------------------------------------------------------- */
 
-/** Sanitize (if SVG) → upload → extract color. Used for logos and avatars. */
+/** Sanitize (if SVG) → upload. Used for logos and avatars. */
 export async function processImage(
   file: Express.Multer.File,
   kind: ImageKind,
-): Promise<{ url: string; theme: string }> {
+): Promise<string> {
   const buffer =
     file.mimetype === "image/svg+xml" ? sanitizeSvg(file.buffer) : file.buffer;
-  const [url, theme] = await Promise.all([
-    uploadImageBuffer(buffer, file.mimetype, kind),
-    extractDominantColor(buffer, file.mimetype),
-  ]);
-  return { url, theme };
+  return uploadImageBuffer(buffer, file.mimetype, kind);
 }

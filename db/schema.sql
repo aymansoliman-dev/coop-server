@@ -261,8 +261,7 @@ CREATE TABLE public.projects (
     statement text,
     private boolean NOT NULL,
     logo text,
-    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    theme character varying(9) NOT NULL
+    created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 
@@ -383,7 +382,6 @@ CREATE TABLE public.users (
     private boolean NOT NULL,
     private_id uuid DEFAULT gen_random_uuid() NOT NULL,
     created_at timestamp without time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    profile_theme character varying(9),
     onboarded boolean DEFAULT false NOT NULL,
     role public.user_role
 );
