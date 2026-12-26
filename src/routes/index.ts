@@ -6,3 +6,4 @@ export { default as rolesRouter } from "./roles.ts";
 export { default as usernamesRouter } from "./usernames.ts";
 export { default as notificationsRouter } from "./notifications.ts";
 export { default as authRouter } from "./auth.ts";
+export { default as collaborationRequestsRouter } from "./collaboration-requests.ts";
