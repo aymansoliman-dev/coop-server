@@ -9,6 +9,7 @@ import { createProject } from "../handlers/projects/create.ts";
 import { updateProject } from "../handlers/projects/update.ts";
 import { deleteProject } from "../handlers/projects/delete.ts";
 import { postTask } from "../handlers/projects/post-task.ts";
+import { kickCollaborator } from "../handlers/collaborators/kick-collaborator.ts";
 
 import multer from "multer";
 const upload = multer({
@@ -33,6 +34,7 @@ const projectsRouter = Router();
 projectsRouter.get("/", getMyProjects);
 projectsRouter.get("/:id", getProject);
 projectsRouter.get("/:id/collaborators", getProjectCollaborators);
+projectsRouter.delete("/:id/collaborators/:collaboratorId", kickCollaborator);
 projectsRouter.get("/:id/tasks", getProjectTasks);
 projectsRouter.get("/:id/assets", getProjectAssets);
 projectsRouter.get("/:id/stack", getProjectStack);
