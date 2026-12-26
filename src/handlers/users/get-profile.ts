@@ -39,6 +39,8 @@ export async function getProfile(
         name: user.name,
         username: user.username,
         avatar: user.avatar,
+        country: user.country,
+        role: user.role,
         private: true,
       });
     }
