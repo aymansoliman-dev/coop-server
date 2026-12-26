@@ -99,9 +99,10 @@ export async function signup(
       });
     }
 
-    const { password_hash, private_id, ...safeUser } = user;
+    delete user.password_hash;
+    delete user.private_id;
     setAuthCookie(response, user.id);
-    return response.status(201).json(safeUser);
+    return response.status(201).json(user);
   } catch (error) {
     if (
       typeof error === "object" &&

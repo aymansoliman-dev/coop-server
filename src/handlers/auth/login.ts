@@ -29,10 +29,9 @@ export async function login(request: Request, response: Response, next: NextFunc
         .json({ error: "Unauthorized! Invalid email or password" });
 
     setAuthCookie(response, user.id);
-    const safeUser = { ...user };
-    delete safeUser.password_hash;
-    delete safeUser.private_id;
-    response.status(200).json(safeUser);
+    delete user.password_hash;
+    delete user.private_id;
+    response.status(200).json(user);
   } catch (error) {
     next(error);
   }

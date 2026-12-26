@@ -19,9 +19,7 @@ function setAuthCookie(response: Response, userId: string) {
 }
 
 function clearAuthCookie(response: Response) {
-  // maxAge is omitted on purpose; the other options must match
-  const { maxAge, ...opts } = cookieOptions;
-  response.clearCookie("token", opts);
+  response.clearCookie("token", cookieOptions);
 }
 
 export { setAuthCookie, clearAuthCookie };
