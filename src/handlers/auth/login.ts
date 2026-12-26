@@ -13,7 +13,7 @@ export async function login(request: Request, response: Response, next: NextFunc
     }
 
     const result = await pool.query(
-      `SELECT * FROM users WHERE email = $1 OR username = $1`,
+      `SELECT * FROM users WHERE lower(email) = lower($1) OR username = $1`,
       [email],
     );
     const user = result.rows[0];
@@ -29,7 +29,9 @@ export async function login(request: Request, response: Response, next: NextFunc
         .json({ error: "Unauthorized! Invalid email or password" });
 
     setAuthCookie(response, user.id);
-    const { password_hash, private_id, ...safeUser } = result.rows[0];
+    const safeUser = { ...user };
+    delete safeUser.password_hash;
+    delete safeUser.private_id;
     response.status(200).json(safeUser);
   } catch (error) {
     next(error);

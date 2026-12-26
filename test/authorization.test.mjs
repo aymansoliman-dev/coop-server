@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 
 process.env.DATABASE_URL ||= "postgresql://test:test@127.0.0.1:5432/test";
+process.env.JWT_SECRET ||= "test-secret";
 
 const { default: pool } = await import("../src/db/pool.ts");
+const { signup } = await import("../src/handlers/auth/signup.ts");
 const { getProfile } = await import("../src/handlers/users/get-profile.ts");
 const { postCollaborationRequest } =
   await import("../src/handlers/collaboration-requests/post-collaboration-request.ts");
@@ -80,11 +82,66 @@ function makeResponse() {
       this.body = body;
       return this;
     },
+    cookie(name, value) {
+      this.cookieName = name;
+      this.cookieValue = value;
+      return this;
+    },
     end() {
       return this;
     },
   };
 }
+
+test("signup generates an available username from the name", async () => {
+  const attemptedUsernames = [];
+  mock.method(pool, "query", async (query, values) => {
+    if (query.includes("SELECT id") && query.includes("FROM users")) {
+      return { rows: [] };
+    }
+    if (query.includes("INSERT INTO users")) {
+      assert.match(query, /ON CONFLICT ON CONSTRAINT users_username_key DO NOTHING/);
+      assert.doesNotMatch(query, /email_verified|email_verification/);
+      attemptedUsernames.push(values[1]);
+
+      if (attemptedUsernames.length === 1) return { rows: [] };
+      return {
+        rows: [
+          {
+            id: userId,
+            name: values[0],
+            username: values[1],
+            email: values[2],
+            password_hash: "hashed-password",
+            private_id: "private-id",
+          },
+        ],
+      };
+    }
+    throw new Error(`Unexpected query: ${query}`);
+  });
+  const response = makeResponse();
+
+  await signup(
+    {
+      body: {
+        name: "Ayman Soliman",
+        email: "ayman@example.test",
+        password: "password123",
+      },
+    },
+    response,
+    assert.fail,
+  );
+
+  assert.equal(response.statusCode, 201);
+  assert.deepEqual(attemptedUsernames, ["aymansoliman", "ayman_soliman"]);
+  assert.equal(response.body.email, "ayman@example.test");
+  assert.equal(response.cookieName, "token");
+  assert.ok(response.cookieValue);
+  assert.equal(response.body.password_hash, undefined);
+  assert.equal(response.body.private_id, undefined);
+});
 
 test("received collaboration requests include only pending request details without project stacks", async () => {
   const targetId = "11111111-1111-4111-8111-111111111111";
