@@ -31,7 +31,8 @@ export async function getProjectCollaborators(
             SELECT u.id, u.name, u.role as user_role, u.username, u.avatar, u.country, u.score, pc.role as project_role
             FROM projects_collaborators pc
             JOIN users u ON u.id = pc.user_id
-            WHERE pc.project_id = $1 AND pc.role <> 'owner';
+            WHERE pc.project_id = $1
+            ORDER BY CASE WHEN pc.role = 'owner' THEN 0 ELSE 1 END, u.name;
         `,
       [projectId],
     );

@@ -41,6 +41,12 @@ export async function kickCollaborator(
       return response.status(403).json({ error: "Forbidden" });
     }
 
+    if (collaboratorId === authenticatedUserId) {
+      return response
+        .status(403)
+        .json({ error: "Project owners cannot remove themselves" });
+    }
+
     const result = await pool.query(
       `
         DELETE FROM projects_collaborators AS pc

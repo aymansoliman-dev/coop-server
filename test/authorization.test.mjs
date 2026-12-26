@@ -419,14 +419,11 @@ test("non-owners cannot remove collaborators", async () => {
   assert.equal(queries.length, 1);
 });
 
-test("owners cannot remove the project's owner membership", async () => {
+test("project owners cannot remove themselves", async () => {
   const queries = [];
   mock.method(pool, "query", async (query, values = []) => {
     queries.push({ query, values });
-    if (query.includes("SELECT owner_id")) {
-      return { rows: [{ owner_id: userId }], rowCount: 1 };
-    }
-    return { rows: [], rowCount: 0 };
+    return { rows: [{ owner_id: userId }], rowCount: 1 };
   });
   const response = makeResponse();
 
@@ -439,8 +436,11 @@ test("owners cannot remove the project's owner membership", async () => {
     assert.fail,
   );
 
-  assert.equal(response.statusCode, 404);
-  assert.match(queries[1].query, /pc\.role = 'collaborator'/);
+  assert.equal(response.statusCode, 403);
+  assert.deepEqual(response.body, {
+    error: "Project owners cannot remove themselves",
+  });
+  assert.equal(queries.length, 1);
 });
 
 test("task creation rejects users who are not project owners or members", async () => {
@@ -828,9 +828,15 @@ test("non-members cannot list project collaborators", async () => {
   assert.equal(response.statusCode, 403);
 });
 
-test("project collaborator lists exclude the owner", async () => {
+test("project collaborator lists return the owner first", async () => {
   let collaboratorsQuery = "";
   const collaborators = [
+    {
+      id: userId,
+      name: "Project owner",
+      user_role: "Owner",
+      project_role: "owner",
+    },
     {
       id: otherUserId,
       name: "Project collaborator",
@@ -857,7 +863,10 @@ test("project collaborator lists exclude the owner", async () => {
 
   assert.equal(response.statusCode, 200);
   assert.deepEqual(response.body, collaborators);
-  assert.match(collaboratorsQuery, /pc\.role <> 'owner'/);
+  assert.match(
+    collaboratorsQuery,
+    /ORDER BY CASE WHEN pc\.role = 'owner' THEN 0 ELSE 1 END/,
+  );
 });
 
 test("non-members cannot update tasks in a project", async () => {
