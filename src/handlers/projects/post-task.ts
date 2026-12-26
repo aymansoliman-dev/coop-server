@@ -1,92 +1,116 @@
-import type { Request, Response, NextFunction } from 'express'
-import pool from '../../db/pool.ts'
-import { getAuthenticatedUserId } from '../authentication.ts'
-import { getProjectAccess } from './authorization.ts'
+import type { Request, Response, NextFunction } from "express";
+import pool from "../../db/pool.ts";
+import { getAuthenticatedUserId } from "../authentication.ts";
+import { getProjectAccess } from "./authorization.ts";
 
-export async function postTask(request: Request, response: Response, next: NextFunction) {
+export async function postTask(
+  request: Request,
+  response: Response,
+  next: NextFunction,
+) {
   try {
-    const authenticatedUserId = getAuthenticatedUserId(request)
+    const authenticatedUserId = getAuthenticatedUserId(request);
 
     if (!authenticatedUserId) {
-      return response.status(403).json({ error: 'Forbidden' })
+      return response.status(403).json({ error: "Forbidden" });
     }
 
-    const projectId = request.params.id
+    const projectId = request.params.id;
     if (Array.isArray(projectId)) {
-      return response.status(400).json({ message: 'Invalid project ID' })
+      return response.status(400).json({ error: "Invalid project ID" });
     }
 
-    const projectAccess = await getProjectAccess(projectId, authenticatedUserId)
+    const projectAccess = await getProjectAccess(
+      projectId,
+      authenticatedUserId,
+    );
     if (!projectAccess) {
-      return response.status(404).json({ message: 'Project not found' })
+      return response.status(404).json({ error: "Project not found" });
     }
-    if (!projectAccess.isOwner && !projectAccess.isCollaborator) {
-      return response.status(403).json({ message: 'Forbidden' })
+    if (!projectAccess.isOwner) {
+      return response.status(403).json({ error: "Forbidden" });
     }
 
-    const { title, description, priority, stack, assignee, due_date } = request.body
+    const { title, description, priority, stack, assignee, due_date } =
+      request.body;
 
     // Validate required fields
     if (
-      typeof title !== 'string' ||
+      typeof title !== "string" ||
       !title.trim() ||
-      typeof priority !== 'string' ||
-      !['lowest', 'low', 'medium', 'high', 'highest'].includes(priority.toLowerCase())
+      typeof priority !== "string" ||
+      !["lowest", "low", "medium", "high", "highest"].includes(
+        priority.toLowerCase(),
+      )
     ) {
-      console.error('Task validation failed:', {
-        titleValid: typeof title === 'string' && !!title.trim(),
+      console.error("Task validation failed:", {
+        titleValid: typeof title === "string" && !!title.trim(),
         priorityValid:
-          typeof priority === 'string' &&
-          ['lowest', 'low', 'medium', 'high', 'highest'].includes(priority.toLowerCase()),
-      })
+          typeof priority === "string" &&
+          ["lowest", "low", "medium", "high", "highest"].includes(
+            priority.toLowerCase(),
+          ),
+      });
 
-      return response.status(400).json({ error: 'Invalid request body' })
+      return response.status(400).json({ error: "Invalid request body" });
     }
 
     // Validate due_date (PostgreSQL DATE: YYYY-MM-DD)
     if (due_date != null) {
       if (
-        typeof due_date !== 'string' ||
+        typeof due_date !== "string" ||
         !/^\d{4}-\d{2}-\d{2}$/.test(due_date) ||
         Number.isNaN(Date.parse(`${due_date}T00:00:00Z`)) ||
-        new Date(`${due_date}T00:00:00Z`).toISOString().slice(0, 10) !== due_date
+        new Date(`${due_date}T00:00:00Z`).toISOString().slice(0, 10) !==
+          due_date
       ) {
-        console.error('Invalid due_date:', due_date)
+        console.error("Invalid due_date:", due_date);
 
         return response.status(400).json({
-          error: 'Invalid due_date. Expected YYYY-MM-DD',
-        })
+          error: "Invalid due_date. Expected YYYY-MM-DD",
+        });
       }
     }
 
     if (assignee != null) {
-      if (typeof assignee !== 'string') {
-        return response.status(400).json({ message: 'Assignee must be a project member' })
+      if (typeof assignee !== "string") {
+        return response
+          .status(400)
+          .json({ error: "Assignee must be a project member" });
       }
 
-      const assigneeAccess = await getProjectAccess(projectId, assignee)
-      if (!assigneeAccess || (!assigneeAccess.isOwner && !assigneeAccess.isCollaborator)) {
-        return response.status(400).json({ message: 'Assignee must be a project member' })
+      const assigneeAccess = await getProjectAccess(projectId, assignee);
+      if (
+        !assigneeAccess ||
+        (!assigneeAccess.isOwner && !assigneeAccess.isCollaborator)
+      ) {
+        return response
+          .status(400)
+          .json({ error: "Assignee must be a project member" });
       }
     }
 
     // Clean and deduplicate stack names
     const stackNames: string[] = Array.isArray(stack)
-      ? [...new Set(
-          stack
-            .filter((s): s is string => typeof s === 'string')
-            .map((s) => s.trim())
-            .filter(Boolean),
-        )]
-      : []
+      ? [
+          ...new Set(
+            stack
+              .filter((s): s is string => typeof s === "string")
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
+        ]
+      : [];
 
-    const client = await pool.connect()
+    const client = await pool.connect();
 
     try {
-      await client.query('BEGIN')
+      await client.query("BEGIN");
 
       // Insert task
-      const { rows: [task] } = await client.query(
+      const {
+        rows: [task],
+      } = await client.query(
         `INSERT INTO tasks (
            title,
            description,
@@ -105,7 +129,7 @@ export async function postTask(request: Request, response: Response, next: NextF
           due_date ?? null,
           projectId,
         ],
-      )
+      );
 
       // Insert missing stacks and link them to the task
       if (stackNames.length > 0) {
@@ -119,22 +143,19 @@ export async function postTask(request: Request, response: Response, next: NextF
            INSERT INTO tasks_stacks (task_id, stack_id)
            SELECT $1, id FROM s`,
           [task.id, stackNames],
-        )
+        );
       }
 
-      await client.query('COMMIT')
+      await client.query("COMMIT");
 
-      return response.status(201).json({
-        ...task,
-        stack: stackNames,
-      })
+      return response.status(201).json({ ...task, stack: stackNames });
     } catch (error) {
-      await client.query('ROLLBACK')
-      throw error
+      await client.query("ROLLBACK");
+      throw error;
     } finally {
-      client.release()
+      client.release();
     }
   } catch (error) {
-    next(error)
+    next(error);
   }
 }

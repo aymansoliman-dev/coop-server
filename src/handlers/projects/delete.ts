@@ -12,21 +12,21 @@ export async function deleteProject(
   try {
     const authenticatedUserId = getAuthenticatedUserId(request);
     if (!authenticatedUserId)
-      return response.status(403).json({ message: "Forbidden" });
+      return response.status(403).json({ error: "Forbidden" });
 
     const projectId = request.params.id;
     if (Array.isArray(projectId))
-      return response.status(400).json({ message: "Invalid project ID" });
+      return response.status(400).json({ error: "Invalid project ID" });
     if (!projectId)
       return response
         .status(400)
-        .json({ message: "Bad request! Missing project ID" });
+        .json({ error: "Bad request! Missing project ID" });
 
     const access = await getProjectAccess(projectId, authenticatedUserId);
     if (!access)
-      return response.status(404).json({ message: "Project not found" });
+      return response.status(404).json({ error: "Project not found" });
     if (!access.isOwner)
-      return response.status(403).json({ message: "Forbidden" });
+      return response.status(403).json({ error: "Forbidden" });
 
     const result = await pool.query(
       "DELETE FROM projects WHERE id = $1 AND owner_id = $2 RETURNING logo",
@@ -40,9 +40,7 @@ export async function deleteProject(
 
     await deleteImage(result.rows[0].logo);
 
-    return response
-      .status(200)
-      .json({ message: "Project deleted successfully" });
+    return response.status(204).end();
   } catch (error) {
     next(error);
   }

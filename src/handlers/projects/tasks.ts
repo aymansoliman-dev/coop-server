@@ -25,28 +25,28 @@ export async function getProjectTasks(
   try {
     const authenticatedUserId = getAuthenticatedUserId(request);
     if (!authenticatedUserId)
-      return response.status(403).json({ message: "Forbidden" });
+      return response.status(403).json({ error: "Forbidden" });
 
     const projectIdParam = request.params.id;
     if (Array.isArray(projectIdParam)) {
-      return response.status(400).json({ message: "Invalid project ID" });
+      return response.status(400).json({ error: "Invalid project ID" });
     }
 
     const projectId = projectIdParam;
     const access = await getProjectAccess(projectId, authenticatedUserId);
     if (!access)
-      return response.status(404).json({ message: "Project not found" });
+      return response.status(404).json({ error: "Project not found" });
     if (!access.isOwner && !access.isCollaborator) {
-      return response.status(403).json({ message: "Forbidden" });
+      return response.status(403).json({ error: "Forbidden" });
     }
 
     const result = access.isOwner
       ? await pool.query(`${SELECT_TASKS_WITH_STACK} WHERE t.project_id = $1`, [
           projectId,
         ])
-      : // else if isCollaborator, fetch assigned tasks
+      : // else if isCollaborator, fetch assigned tasks, AND unassigned tasks (assignee IS NULL) for the project
         await pool.query(
-          `${SELECT_TASKS_WITH_STACK} WHERE t.project_id = $1 AND t.assignee = $2`,
+          `${SELECT_TASKS_WITH_STACK}  WHERE t.project_id = $1 AND (t.assignee = $2 OR t.assignee IS NULL)`,
           [projectId, authenticatedUserId],
         );
 
